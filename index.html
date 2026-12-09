@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="origin" />
-  <title>Media Auto - Cảnh báo Tốc độ & Bản đồ OpenStreetMap</title>
+  <title>Media Auto - Cảnh báo Tốc độ, Khu dân cư, Camera & Trạm thu phí</title>
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
@@ -12,8 +12,8 @@
   <style>
     :root {
       --bg-color: #090d16;
-      --card-bg: rgba(17, 24, 39, 0.9);
-      --border-color: rgba(55, 65, 81, 0.75);
+      --card-bg: rgba(17, 24, 39, 0.92);
+      --border-color: rgba(55, 65, 81, 0.8);
       --text-main: #f9fafb;
       --text-muted: #9ca3af;
       --accent-blue: #3b82f6;
@@ -164,27 +164,36 @@
       border-color: #60a5fa;
     }
 
-    /* Cụm đồng hồ tốc độ & biển báo */
+    /* Khu vực trung tâm: Cụm đồng hồ tốc độ + Biển báo + Thẻ cảnh báo nổi */
     .hud-center {
       flex: 1;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       padding-top: 8px;
+      gap: 10px;
       pointer-events: none;
     }
 
     body.map-hidden .hud-center {
       align-items: center;
       justify-content: center;
+      flex-direction: column;
+    }
+
+    .hud-left-stack {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 100%;
     }
 
     .hud-card {
-      pointer-events: auto;
       display: flex;
       align-items: center;
       gap: 16px;
-      background: rgba(11, 16, 27, 0.88);
+      background: rgba(11, 16, 27, 0.9);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border-color);
       padding: 12px 18px;
@@ -194,10 +203,7 @@
     }
 
     body.map-hidden .hud-card {
-      background: transparent;
-      border-color: transparent;
-      box-shadow: none;
-      backdrop-filter: none;
+      background: rgba(17, 24, 39, 0.75);
       gap: clamp(20px, 6vw, 54px);
     }
 
@@ -286,6 +292,83 @@
       text-transform: uppercase;
     }
 
+    /* Các thẻ cảnh báo lớn nổi bật (Khu đông dân cư, Camera phạt nguội, Trạm thu phí) */
+    .special-alerts-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .big-alert-banner {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+      animation: slideIn 0.25s ease-out;
+    }
+
+    .big-alert-banner.show {
+      display: flex;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .banner-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .banner-content {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .banner-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .banner-sub {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 1px;
+    }
+
+    /* Màu sắc từng loại biển cảnh báo */
+    .banner-urban {
+      background: rgba(30, 58, 138, 0.92);
+      border: 1.5px solid #60a5fa;
+      color: #eff6ff;
+    }
+    .banner-urban .banner-icon { background: #2563eb; }
+
+    .banner-cam {
+      background: rgba(146, 64, 14, 0.94);
+      border: 1.5px solid #fbbf24;
+      color: #fffbeb;
+    }
+    .banner-cam .banner-icon { background: #d97706; }
+
+    .banner-toll {
+      background: rgba(6, 95, 70, 0.94);
+      border: 1.5px solid #34d399;
+      color: #ecfdf5;
+    }
+    .banner-toll .banner-icon { background: #059669; }
+
     .recenter-btn {
       pointer-events: auto;
       display: none;
@@ -343,7 +426,7 @@
     }
 
     .alert-pill {
-      display: none;
+      display: inline-flex;
       align-items: center;
       gap: 5px;
       padding: 5px 9px;
@@ -351,12 +434,33 @@
       font-size: 11px;
       font-weight: 700;
       white-space: nowrap;
+      opacity: 0.35;
+      border: 1px solid #374151;
+      background: rgba(31, 41, 55, 0.6);
+      color: #9ca3af;
+      transition: all 0.2s ease;
     }
-    .alert-pill.show { display: inline-flex; }
 
-    .pill-urban { background: rgba(59, 130, 246, 0.22); border: 1px solid #3b82f6; color: #93c5fd; }
-    .pill-toll  { background: rgba(16, 185, 129, 0.22); border: 1px solid #10b981; color: #6ee7b7; }
-    .pill-cam   { background: rgba(245, 158, 11, 0.22); border: 1px solid #f59e0b; color: #fcd34d; }
+    .alert-pill.active-urban {
+      opacity: 1;
+      background: rgba(59, 130, 246, 0.25);
+      border-color: #3b82f6;
+      color: #93c5fd;
+    }
+
+    .alert-pill.active-toll {
+      opacity: 1;
+      background: rgba(16, 185, 129, 0.25);
+      border-color: #10b981;
+      color: #6ee7b7;
+    }
+
+    .alert-pill.active-cam {
+      opacity: 1;
+      background: rgba(245, 158, 11, 0.25);
+      border-color: #f59e0b;
+      color: #fcd34d;
+    }
 
     /* Custom Marker trên Leaflet */
     .car-arrow-icon {
@@ -372,17 +476,16 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       font-size: 15px;
       border: 2px solid #ffffff;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.75);
     }
     .poi-toll-bg { background: #059669; }
     .poi-cam-bg  { background: #d97706; }
 
-    /* Tùy chỉnh Popup & Attribution Leaflet */
     .leaflet-control-attribution {
       background: rgba(17, 24, 39, 0.75) !important;
       color: #9ca3af !important;
@@ -430,23 +533,53 @@
         <button id="btnTheme" class="active" title="Chuyển bản đồ Tối / Sáng">🌙 Nền tối</button>
         <button id="btnMapToggle" class="active" title="Ẩn/hiện bản đồ nền">🗺️ Bản đồ</button>
         <button id="btnAudio" class="active" title="Chuyển chế độ âm báo">🎙️ MP3 Nữ</button>
-        <button id="btnSim" title="Chạy thử giả lập tuyến Lý Sơn - Cầu Đông Trù">🚗 Chạy thử</button>
+        <button id="btnSim" title="Chạy thử giả lập Khu dân cư, Camera & Trạm thu phí">🚗 Chạy thử</button>
       </div>
     </div>
 
-    <!-- Khu vực giữa: Thẻ tốc độ & nút về tâm bản đồ -->
+    <!-- Khu vực giữa: Thẻ tốc độ + Bảng cảnh báo Khu dân cư / Camera / Trạm thu phí -->
     <div class="hud-center">
-      <div class="hud-card">
-        <div class="speedometer">
-          <div class="current-speed" id="curSpeed">0</div>
-          <div class="speed-unit">KM/H</div>
+      <div class="hud-left-stack">
+        <!-- Thẻ tốc độ & Biển giới hạn -->
+        <div class="hud-card">
+          <div class="speedometer">
+            <div class="current-speed" id="curSpeed">0</div>
+            <div class="speed-unit">KM/H</div>
+          </div>
+
+          <div class="sign-wrapper">
+            <div class="speed-sign unknown" id="signCircle">
+              <span class="sign-value" id="limitSpeed">--</span>
+            </div>
+            <div class="sign-label" id="limitSource">Chờ dữ liệu</div>
+          </div>
         </div>
 
-        <div class="sign-wrapper">
-          <div class="speed-sign unknown" id="signCircle">
-            <span class="sign-value" id="limitSpeed">--</span>
+        <!-- Bảng cảnh báo nổi bật -->
+        <div class="special-alerts-stack">
+          <div class="big-alert-banner banner-urban" id="urbanBanner">
+            <div class="banner-icon">🏘️</div>
+            <div class="banner-content">
+              <div class="banner-title">KHU ĐÔNG DÂN CƯ</div>
+              <div class="banner-sub" id="urbanBannerSub">Tuân thủ tốc độ nội thị</div>
+            </div>
           </div>
-          <div class="sign-label" id="limitSource">Chờ dữ liệu</div>
+
+          <div class="big-alert-banner banner-cam" id="camBanner">
+            <div class="banner-icon">📷</div>
+            <div class="banner-content">
+              <div class="banner-title" id="camBannerTitle">CAMERA PHẠT NGUỘI PHÍA TRƯỚC</div>
+              <div class="banner-sub" id="camBannerSub">Cách 300m • Chú ý quan sát tốc độ</div>
+            </div>
+          </div>
+
+          <div class="big-alert-banner banner-toll" id="tollBanner">
+            <div class="banner-icon">🛂</div>
+            <div class="banner-content">
+              <div class="banner-title" id="tollBannerTitle">TRẠM THU PHÍ PHÍA TRƯỚC</div>
+              <div class="banner-sub" id="tollBannerSub">Cách 300m • Giảm tốc độ qua làn ETC</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -460,9 +593,9 @@
         <div class="road-meta" id="roadMeta">Hướng: --° | Sai số GPS: --m</div>
       </div>
       <div class="alerts-row">
-        <div class="alert-pill pill-urban" id="urbanPill">🏘️ Khu dân cư</div>
-        <div class="alert-pill pill-toll" id="tollPill">🛂 Trạm thu phí</div>
-        <div class="alert-pill pill-cam" id="camPill">📷 Camera phạt nguội</div>
+        <div class="alert-pill" id="urbanPill">🏘️ Khu dân cư</div>
+        <div class="alert-pill" id="camPill">📷 Camera</div>
+        <div class="alert-pill" id="tollPill">🛂 Trạm thu phí</div>
       </div>
     </div>
   </div>
@@ -495,10 +628,10 @@
       MAX_GPS_ACCURACY: 30,
       MIN_SPEED_FOR_HEADING: 2.2,
       SNAP_MAX_DISTANCE_M: 45,
-      POI_ALERT_RADIUS_M: 350,
+      POI_ALERT_RADIUS_M: 450,     // Cảnh báo Camera phạt nguội & Trạm thu phí trước 450 mét
       OVERSPEED_TOLERANCE: 2,
       ALERT_COOLDOWN_MS: 8000,
-      DEFAULT_CENTER: [21.0625, 105.8752] // Khu vực Lý Sơn - Long Biên - Hà Nội
+      DEFAULT_CENTER: [21.0595, 105.8790] // Khu vực Lý Sơn - Việt Hưng - Long Biên - Hà Nội
     };
 
     let state = {
@@ -535,7 +668,6 @@
       zoomControl: false
     });
 
-    // Lớp gạch OpenStreetMap tiêu chuẩn (https://tile.openstreetmap.org/{z}/{x}/{y}.png)
     const osmTileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       className: "osm-dark-tiles",
@@ -575,10 +707,10 @@
       map.setView(state.lastLatLng, 16, { animate: true });
     }
 
-    function getRoadColorBySpeed(maxspeed) {
-      if (maxspeed <= 50) return "#f97316"; // Cam (nội thị / khu dân cư)
-      if (maxspeed <= 70) return "#3b82f6"; // Xanh dương (trục chính)
-      return "#10b981";                     // Xanh ngọc (quốc lộ / cao tốc)
+    function getRoadColorBySpeed(maxspeed, urban) {
+      if (urban || maxspeed <= 50) return "#f97316"; // Cam: Khu đông dân cư / 50 km/h
+      if (maxspeed <= 70) return "#3b82f6";          // Xanh dương: 60-70 km/h
+      return "#10b981";                                // Xanh ngọc: >= 80 km/h
     }
 
     function renderTileOnMap(tileId, roads, pois) {
@@ -590,16 +722,16 @@
 
       for (const road of roads) {
         if (!road.coords || road.coords.length < 2) continue;
-        const color = getRoadColorBySpeed(road.maxspeed);
+        const color = getRoadColorBySpeed(road.maxspeed, road.urban);
         const poly = L.polyline(road.coords, {
           color: color,
           weight: 5,
-          opacity: 0.82
+          opacity: 0.85
         });
         poly.bindPopup(
           `<b>${road.name || "Tuyến đường"}</b><br/>` +
           `Giới hạn: <b>${road.maxspeed} km/h</b>` +
-          (road.urban ? " (Khu dân cư)" : "")
+          (road.urban ? "<br/>🏘️ <b>Khu đông dân cư</b>" : "<br/>Ngoài khu dân cư")
         );
         poly.addTo(roadsLayerGroup);
       }
@@ -613,8 +745,8 @@
         const marker = L.marker([poi.lat, poi.lon], {
           icon: L.divIcon({
             className: "",
-            iconSize: [28, 28],
-            iconAnchor: [14, 14],
+            iconSize: [30, 30],
+            iconAnchor: [15, 15],
             html: iconHtml
           })
         });
@@ -787,14 +919,14 @@
     }
 
     // =========================================================================
-    // 3. DỮ LIỆU MẪU & INDEXEDDB OFFLINE
+    // 3. DỮ LIỆU MẪU (KHU ĐÔNG DÂN CƯ, CAMERA PHẠT NGUỘI, TRẠM THU PHÍ)
     // =========================================================================
     const BUILTIN_SAMPLE_TILE = {
       tile_id: "21.0_105.8",
       roads: [
         {
           id: "way_ly_son_urban",
-          name: "Đường Lý Sơn (Khu dân cư Việt Hưng)",
+          name: "Đường Lý Sơn (Khu đông dân cư Việt Hưng)",
           maxspeed: 50,
           urban: true,
           oneway: false,
@@ -819,16 +951,23 @@
       ],
       pois: [
         {
-          id: "poi_toll_demo",
+          id: "poi_cam_lyson",
+          type: "camera",
+          name: "Camera phạt nguội Nút giao Lý Sơn",
+          lat: 21.0645,
+          lon: 105.8728
+        },
+        {
+          id: "poi_toll_ql5",
           type: "toll",
-          name: "Trạm thu phí BOT Quốc lộ 5",
+          name: "Trạm thu phí BOT Quốc lộ 5 kéo dài",
           lat: 21.0755,
           lon: 105.8598
         },
         {
-          id: "poi_cam_demo",
+          id: "poi_cam_dongtru",
           type: "camera",
-          name: "Camera phạt nguội Cầu Đông Trù",
+          name: "Camera giám sát tốc độ Cầu Đông Trù",
           lat: 21.0795,
           lon: 105.8552
         }
@@ -836,7 +975,7 @@
     };
 
     const TileDB = {
-      dbName: "MediaAutoSpeedDB_v2",
+      dbName: "MediaAutoSpeedDB_v3",
       storeName: "tiles",
       db: null,
 
@@ -1024,7 +1163,7 @@
     }
 
     // =========================================================================
-    // 5. CẬP NHẬT DỮ LIỆU VỊ TRÍ, BẢN ĐỒ & CẢNH BÁO
+    // 5. CẬP NHẬT DỮ LIỆU VỊ TRÍ, BẢNG CẢNH BÁO & ÂM THANH
     // =========================================================================
     async function onLocationUpdate(lat, lon, speedMs, headingDeg, accuracyM) {
       if (accuracyM && accuracyM > CONFIG.MAX_GPS_ACCURACY && !state.isSimulating) {
@@ -1051,37 +1190,62 @@
       const limitEl = document.getElementById("limitSpeed");
       const sourceEl = document.getElementById("limitSource");
       const roadNameEl = document.getElementById("roadName");
+
+      // Các phần tử UI cảnh báo Khu đông dân cư, Camera phạt nguội, Trạm thu phí
+      const urbanBanner = document.getElementById("urbanBanner");
+      const urbanBannerSub = document.getElementById("urbanBannerSub");
+      const camBanner = document.getElementById("camBanner");
+      const camBannerTitle = document.getElementById("camBannerTitle");
+      const camBannerSub = document.getElementById("camBannerSub");
+      const tollBanner = document.getElementById("tollBanner");
+      const tollBannerTitle = document.getElementById("tollBannerTitle");
+      const tollBannerSub = document.getElementById("tollBannerSub");
+
       const urbanPill = document.getElementById("urbanPill");
-      const tollPill = document.getElementById("tollPill");
       const camPill = document.getElementById("camPill");
+      const tollPill = document.getElementById("tollPill");
 
       const alertQueue = [];
 
-      const nearestToll = upcomingPois.find((p) => p.type === "toll");
+      // 1) Cập nhật cảnh báo Camera phạt nguội phía trước
       const nearestCam = upcomingPois.find((p) => p.type === "camera");
-
-      if (nearestToll) {
-        tollPill.textContent = `🛂 Trạm thu phí (${nearestToll.distance}m)`;
-        tollPill.classList.add("show");
-        if (!state.alertedPoiIds.has(nearestToll.id)) {
-          state.alertedPoiIds.add(nearestToll.id);
-          alertQueue.push({ file: "tram_thu_phi", fallbackText: "Phía trước có trạm thu phí" });
-        }
-      } else {
-        tollPill.classList.remove("show");
-      }
-
       if (nearestCam) {
-        camPill.textContent = `📷 Camera phạt nguội (${nearestCam.distance}m)`;
-        camPill.classList.add("show");
+        camBanner.classList.add("show");
+        camBannerTitle.textContent = `CAMERA PHẠT NGUỘI (${nearestCam.distance}m)`;
+        camBannerSub.textContent = nearestCam.name || "Chú ý quan sát tốc độ & làn đường";
+        camPill.textContent = `📷 Camera (${nearestCam.distance}m)`;
+        camPill.classList.add("active-cam");
+
         if (!state.alertedPoiIds.has(nearestCam.id)) {
           state.alertedPoiIds.add(nearestCam.id);
           alertQueue.push({ file: "camera", fallbackText: "Chú ý, phía trước có camera phạt nguội" });
         }
       } else {
-        camPill.classList.remove("show");
+        camBanner.classList.remove("show");
+        camPill.textContent = "📷 Camera";
+        camPill.classList.remove("active-cam");
       }
 
+      // 2) Cập nhật cảnh báo Trạm thu phí phía trước
+      const nearestToll = upcomingPois.find((p) => p.type === "toll");
+      if (nearestToll) {
+        tollBanner.classList.add("show");
+        tollBannerTitle.textContent = `TRẠM THU PHÍ (${nearestToll.distance}m)`;
+        tollBannerSub.textContent = nearestToll.name || "Giảm tốc độ chuẩn bị qua trạm";
+        tollPill.textContent = `🛂 Trạm thu phí (${nearestToll.distance}m)`;
+        tollPill.classList.add("active-toll");
+
+        if (!state.alertedPoiIds.has(nearestToll.id)) {
+          state.alertedPoiIds.add(nearestToll.id);
+          alertQueue.push({ file: "tram_thu_phi", fallbackText: "Phía trước có trạm thu phí" });
+        }
+      } else {
+        tollBanner.classList.remove("show");
+        tollPill.textContent = "🛂 Trạm thu phí";
+        tollPill.classList.remove("active-toll");
+      }
+
+      // 3) Cập nhật Tốc độ giới hạn & Khu đông dân cư
       if (matchedRoad && matchedRoad.maxspeed) {
         const limit = matchedRoad.maxspeed;
         const currentUrban = Boolean(matchedRoad.urban);
@@ -1090,7 +1254,11 @@
         limitEl.textContent = limit;
         sourceEl.textContent = currentUrban ? "Khu dân cư" : "Ngoài KDC";
         roadNameEl.textContent = matchedRoad.name || "Tuyến đường chưa đặt tên";
-        urbanPill.classList.toggle("show", currentUrban);
+
+        // Bật/tắt bảng cảnh báo Khu đông dân cư
+        urbanBanner.classList.toggle("show", currentUrban);
+        urbanBannerSub.textContent = `Giới hạn nội thị ${limit} km/h • Chú ý quan sát`;
+        urbanPill.classList.toggle("active-urban", currentUrban);
 
         if (state.isInUrbanZone !== currentUrban) {
           const prevUrban = state.isInUrbanZone;
@@ -1130,7 +1298,8 @@
         limitEl.textContent = "--";
         sourceEl.textContent = "Chưa có dữ liệu";
         roadNameEl.textContent = matchedRoad ? matchedRoad.name : `Tọa độ: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-        urbanPill.classList.remove("show");
+        urbanBanner.classList.remove("show");
+        urbanPill.classList.remove("active-urban");
         document.body.classList.remove("overspeed");
         if (alertQueue.length > 0) enqueueAlert(alertQueue, false);
       }
@@ -1190,11 +1359,11 @@
       document.getElementById("gpsText").textContent = "Đang mô phỏng";
 
       const routePoints = [
-        { lat: 21.0575, lon: 105.8815, speedKmh: 45, heading: 315 }, // Khu dân cư 50
-        { lat: 21.0620, lon: 105.8760, speedKmh: 58, heading: 315 }, // Vượt tốc độ!
-        { lat: 21.0705, lon: 105.8655, speedKmh: 72, heading: 318 }, // Hết KDC -> 80 km/h
-        { lat: 21.0738, lon: 105.8618, speedKmh: 75, heading: 318 }, // Trạm thu phí phía trước
-        { lat: 21.0778, lon: 105.8572, speedKmh: 78, heading: 318 }  // Camera phạt nguội phía trước
+        { lat: 21.0575, lon: 105.8815, speedKmh: 45, heading: 315 }, // Khu đông dân cư 50
+        { lat: 21.0620, lon: 105.8760, speedKmh: 48, heading: 315 }, // Gần Camera phạt nguội Lý Sơn (~380m)
+        { lat: 21.0655, lon: 105.8715, speedKmh: 58, heading: 315 }, // Vượt tốc độ trong KDC!
+        { lat: 21.0735, lon: 105.8622, speedKmh: 75, heading: 318 }, // Hết KDC (80 km/h) + Trạm thu phí (~310m)
+        { lat: 21.0772, lon: 105.8578, speedKmh: 78, heading: 318 }  // Camera Cầu Đông Trù (~350m)
       ];
 
       let idx = 0;
@@ -1209,7 +1378,6 @@
       state.simTimer = setInterval(step, 4500);
     }
 
-    // Chuyển đổi nền Tối / Sáng cho OpenStreetMap
     document.getElementById("btnTheme").addEventListener("click", (e) => {
       state.darkMap = !state.darkMap;
       const container = osmTileLayer.getContainer();
@@ -1220,7 +1388,6 @@
       e.target.textContent = state.darkMap ? "🌙 Nền tối" : "☀️ Nền sáng";
     });
 
-    // Bật / tắt bản đồ nền
     document.getElementById("btnMapToggle").addEventListener("click", (e) => {
       state.mapVisible = !state.mapVisible;
       document.body.classList.toggle("map-hidden", !state.mapVisible);
@@ -1233,7 +1400,6 @@
       }
     });
 
-    // Chuyển chế độ âm thanh
     document.getElementById("btnAudio").addEventListener("click", (e) => {
       unlockAudioContext();
       if (state.alertMode === "mp3") {
@@ -1258,6 +1424,8 @@
     (async () => {
       await TileDB.init();
       await ensureTileLoaded(CONFIG.DEFAULT_CENTER[0], CONFIG.DEFAULT_CENTER[1]);
+      // Kích hoạt hiển thị ngay trạng thái ban đầu tại điểm mặc định
+      onLocationUpdate(CONFIG.DEFAULT_CENTER[0], CONFIG.DEFAULT_CENTER[1], 0, state.lastValidHeading, 5);
       preloadMp3Assets();
       startGpsTracking();
     })();
